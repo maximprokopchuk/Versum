@@ -14,16 +14,16 @@ jobs:
           - os: windows-latest
             target: --win nsis --x64
             name: windows-x64
-          - os: macos-latest
+          - os: macos-15
             target: --mac dmg --arm64
             name: macos-arm64
-          - os: macos-latest
+          - os: macos-15
             target: --mac dmg --x64
             name: macos-x64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
