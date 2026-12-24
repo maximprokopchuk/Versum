@@ -1,0 +1,39 @@
+name: Versum
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win nsis --x64
+            name: windows-x64
+          - os: macos-latest
+            target: --mac dmg --arm64
+            name: macos-arm64
+          - os: macos-latest
+            target: --mac dmg --x64
+            name: macos-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package -- ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Versum-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/*.exe

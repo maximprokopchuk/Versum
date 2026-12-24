@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none';base-uri 'none'"
+    />
+    <title>Versum</title>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <img src="./build/icon.svg" />Versum<button
+          id="hide"
+          title="Скрыть панель"
+        ></button>
+      </div>
+      <button id="library">Библиотека</button>
+      <section>
+        <button id="book"></button>
+        <div class="label">
+          Рукопись<button id="add" title="Новая глава"></button>
+        </div>
+      </section>
+      <nav></nav>
+      <section id="aux">
+        <button id="notes">Заметки</button
+        ><button id="history">История версий</button>
+      </section>
+      <div class="woods"></div>
+    </aside>
+    <main>
+      <header>
+        <button id="show" title="Показать панель"></button
+        ><span id="status"></span>
+        <div class="space"></div>
+        <button id="find" title="Поиск по книге"></button
+        ><button id="theme" title="Сменить тему"></button
+        ><button id="focus">Фокус</button><button id="export">Экспорт</button>
+      </header>
+      <div id="tools"></div>
+      <div id="scroll">
+        <article>
+          <div class="number"><span></span></div>
+          <input
+            id="title"
+            placeholder="Название главы"
+            aria-label="Название главы"
+          />
+          <div class="ornament">✦</div>
+          <div
+            id="text"
+            contenteditable="true"
+            spellcheck="false"
+            data-placeholder="Начните писать…"
+          ></div>
+        </article>
+      </div>
+      <footer>
+        <span id="count"></span>
+        <div class="space"></div>
+        <button id="minus" title="Уменьшить шрифт"></button
+        ><span id="zoom"></span
+        ><button id="plus" title="Увеличить шрифт"></button>
+      </footer>
+    </main>
+    <dialog></dialog>
+    <div id="print"></div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
