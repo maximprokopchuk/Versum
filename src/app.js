@@ -1,7 +1,26 @@
+import { attachSearch } from "./search";
 import "./style.css";
+import "./extras.css";
 import {
   createElement,
   Library,
+  BookOpen,
+  FilePlus2,
+  FolderOpen,
+  FileText,
+  FileJson,
+  Archive,
+  Check,
+  ChevronRight,
+  ArrowUp,
+  ArrowDown,
+  Pencil,
+  Trash2,
+  ArrowLeft,
+  Camera,
+  Clock3,
+  FileType2,
+  RefreshCw,
   PanelLeftClose,
   PanelLeftOpen,
   CheckCheck,
@@ -23,7 +42,6 @@ import {
   Quote,
   List,
   Ellipsis,
-  ChevronDown,
   X,
   Search,
   Heading2,
@@ -57,7 +75,34 @@ const plain = (html) => {
   );
   return el.textContent.trim();
 };
-const date = (t) => new Date(t).toLocaleString("ru-RU");
+const date = (t) =>
+  new Date(t).toLocaleString("ru-RU", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const plurals = new Intl.PluralRules("ru");
+function amount(n, one, few, many) {
+  return (
+    n.toLocaleString("ru") +
+    " " +
+    ({ one, few, many }[plurals.select(n)] || many)
+  );
+}
+let noticeTimer;
+function notice(message) {
+  const toast = $("#toast");
+  toast.replaceChildren(icon(Check), message);
+  toast.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => (toast.hidden = true), 2300);
+}
+const shortcut = navigator.platform.includes("Mac") ? "⌘" : "Ctrl";
+const notepad = $("#notepad"),
+  notes = $("#notepad textarea");
+
 let book,
   dirty = false,
   timer,
@@ -71,18 +116,21 @@ function save(snapshot = false) {
     $("#status").textContent = "Сохранено";
     $("#status").prepend(icon(CheckCheck));
     $("#status").className = "";
+    $("#status").disabled = true;
     return true;
   } catch {
     dirty = true;
     $("#status").textContent = "Ошибка записи · повторить";
     $("#status").className = "error";
+    $("#status").disabled = false;
     return false;
   }
 }
 $("#status").onclick = () => save();
 function change() {
   dirty = true;
-  $("#status").textContent = "Сохранение…";
+  if (!$("#status").classList.contains("error"))
+    $("#status").textContent = "Сохранение…";
   clearTimeout(timer);
   timer = setTimeout(() => save(), 350);
 }
@@ -95,19 +143,24 @@ window.onbeforeunload = (e) => {
 function stats() {
   const s = editor.innerText.trim(),
     words = s.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)?.length || 0;
-  $("#count").textContent =
-    "Слов: " +
-    words.toLocaleString("ru") +
-    "     ·     Знаков: " +
-    s.length.toLocaleString("ru") +
-    "     ·     Чтение: " +
-    Math.ceil(words / 200) +
-    " мин";
+  $("#count").innerHTML = [
+    amount(words, "слово", "слова", "слов"),
+    amount(s.length, "знак", "знака", "знаков"),
+    Math.ceil(words / 200) + " мин чтения",
+  ]
+    .map((v) => "<span>" + v + "</span>")
+    .join("");
 }
 function nav() {
   $("#book").innerHTML =
     "<span>" + esc(book.title || "Без названия") + "</span>";
-  $("#book").append(icon(ChevronDown));
+  $("#book").append(icon(Pencil));
+  $("#book").title = "Изменить название и автора · " + book.title;
+  const label = document.createElement("span");
+  label.textContent = book.title || "Без названия";
+  $("#crumb").replaceChildren(icon(BookOpen), label);
+  $("#noteBook").textContent = label.textContent;
+  $("nav").ariaLabel = "Главы · " + book.chapters.length;
   $("nav").replaceChildren();
   book.chapters.forEach((c, n) => {
     const row = document.createElement("div");
@@ -118,15 +171,54 @@ function nav() {
       "</small><span>" +
       esc(c.title || "Без названия") +
       '</span></button><button title="Действия с главой"></button>';
-    row.firstChild.onclick = () => open(book, n);
+    row.firstChild.title = c.title;
+    if (n === book.index) row.firstChild.setAttribute("aria-current", "page");
+    row.firstChild.onclick = () => {
+      if (n !== book.index) open(book, n);
+      editor.focus({ preventScroll: true });
+    };
+    row.lastChild.setAttribute("aria-label", "Действия с главой " + (n + 1));
     row.lastChild.append(icon(Ellipsis));
     row.lastChild.onclick = () => chapterMenu(n);
     $("nav").append(row);
   });
 }
+// Keep the reading position outside the manuscript and its exported copies.
+let positionKey;
+function rememberPosition() {
+  if (!positionKey) return;
+  const sel = getSelection();
+  const pos = { top: $("#scroll").scrollTop };
+  if (sel.focusNode && editor.contains(sel.focusNode)) {
+    const range = new Range();
+    range.setStart(editor, 0);
+    range.setEnd(sel.focusNode, sel.focusOffset);
+    pos.offset = range.toString().length;
+  }
+  localStorage.setItem(positionKey, JSON.stringify(pos));
+}
+window.addEventListener("pagehide", rememberPosition);
+function restorePosition() {
+  positionKey = "reading:" + book.id + ":" + active().id;
+  const pos = JSON.parse(localStorage.getItem(positionKey) || "{}");
+  if (pos.offset != null) {
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.length >= pos.offset) {
+        getSelection().collapse(node, pos.offset);
+        break;
+      }
+      pos.offset -= node.length;
+    }
+  }
+  $("#scroll").scrollTop = pos.top || 0;
+}
 function open(b, index = b.index) {
   if (dirty && book !== b && !save()) return;
+  rememberPosition();
   book = b;
+  notes.value = book.notes;
   book.index = index;
   document.title = (b.title || "Без названия") + " — Versum";
   nav();
@@ -134,26 +226,42 @@ function open(b, index = b.index) {
   title.value = active().title;
   editor.innerHTML = clean(active().content);
   $(".number span").textContent = "Глава " + (index + 1);
-  $("#scroll").scrollTop = 0;
+  restorePosition();
   stats();
   save();
 }
-function dialog(label, html) {
+function dialog(label, html, kind = "") {
+  modal.className = kind;
+  modal.scrollTop = 0;
   modal.innerHTML =
-    '<div class="heading"><h2>' +
+    '<div class="heading"><h2 id="modalHeading">' +
     esc(label) +
     '</h2><button aria-label="Закрыть"></button></div>' +
     html;
   $(".heading button").append(icon(X));
   $(".heading button").onclick = () => modal.close();
   if (!modal.open) modal.showModal();
+  modal.querySelector("[autofocus]")?.focus();
 }
-function action(label, fn, primary = false) {
+function action(label, fn, primary = false, glyph, hint, parent = modal) {
   const b = document.createElement("button");
   b.textContent = label;
   b.className = primary ? "primary" : "option";
   b.onclick = fn;
-  modal.append(b);
+  if (glyph) {
+    b.classList.add("with-icon");
+    const copy = document.createElement("span");
+    copy.textContent = label;
+    if (hint) {
+      const sub = document.createElement("small");
+      sub.textContent = hint;
+      copy.append(sub);
+    }
+    b.replaceChildren(icon(glyph), copy);
+    if (hint) b.append(icon(ChevronRight));
+  }
+  parent.append(b);
+  return b;
 }
 function details(fresh) {
   dialog(
@@ -179,48 +287,82 @@ function details(fresh) {
     editor.focus();
   };
   if (!fresh)
-    action("Переместить в архив", () => {
-      book.archived = true;
-      if (!save()) {
-        book.archived = false;
-        return;
-      }
-      modal.close();
-      const first = store("list")[0];
-      open(first ? store("get", first.id) : create("Новая книга"));
-    });
+    action(
+      "Переместить в архив",
+      () => {
+        book.archived = true;
+        if (!save()) {
+          book.archived = false;
+          return;
+        }
+        modal.close();
+        const first = store("list")[0];
+        open(first ? store("get", first.id) : create("Новая книга"));
+        notice("Книга в архиве");
+      },
+      false,
+      Archive,
+    );
 }
 function chapterMenu(n) {
   dialog(book.chapters[n].title, "");
-  action("Переименовать", () => {
-    modal.close();
-    open(book, n);
-    title.select();
-  });
+  action(
+    "Переименовать",
+    () => {
+      modal.close();
+      open(book, n);
+      title.select();
+    },
+    false,
+    Pencil,
+  );
   for (const delta of [-1, 1])
     if (book.chapters[n + delta])
-      action(delta < 0 ? "Переместить выше" : "Переместить ниже", () => {
-        const c = active(),
-          list = book.chapters;
-        list.splice(n + delta, 0, list.splice(n, 1)[0]);
-        modal.close();
-        open(book, list.indexOf(c));
-      });
-  if (book.chapters.length > 1)
-    action("Удалить главу…", () => {
-      dialog("Удалить главу?", "Перед удалением сохраним версию книги.");
       action(
-        "Удалить",
+        delta < 0 ? "Переместить выше" : "Переместить ниже",
         () => {
-          if (!save(true)) return;
-          const c = active();
-          book.chapters.splice(n, 1);
+          const c = active(),
+            list = book.chapters;
+          list.splice(n + delta, 0, list.splice(n, 1)[0]);
           modal.close();
-          open(book, Math.max(0, book.chapters.indexOf(c)));
+          open(book, list.indexOf(c));
         },
-        true,
+        false,
+        delta < 0 ? ArrowUp : ArrowDown,
       );
-    });
+  if (book.chapters.length > 1)
+    action(
+      "Удалить главу…",
+      () => {
+        dialog(
+          "Удалить главу?",
+          "<p>«" +
+            esc(book.chapters[n].title) +
+            "» можно будет вернуть из истории версий.</p>",
+        );
+        action(
+          "Удалить",
+          () => {
+            if (!save(true)) return;
+            const c = active();
+            book.chapters.splice(n, 1);
+            modal.close();
+            open(
+              book,
+              !book.chapters.includes(c)
+                ? Math.min(n, book.chapters.length - 1)
+                : book.chapters.indexOf(c),
+            );
+            notice("Глава удалена · снимок сохранён");
+          },
+          true,
+          Trash2,
+        ).classList.add("danger");
+        action("Отмена", () => modal.close());
+      },
+      false,
+      Trash2,
+    ).classList.add("danger");
 }
 async function load() {
   try {
@@ -241,37 +383,70 @@ async function load() {
     );
   }
 }
-function archive() {
-  dialog("Архив", "<p>Выберите книгу, чтобы вернуть её в библиотеку.</p>");
-  for (const row of store("list", true))
-    action(row.title || "Без названия", () => {
-      modal.close();
-      open({ ...store("get", row.id), archived: false });
-    });
-  action("Назад", library);
-}
-function library() {
-  if (!save()) return;
-  dialog("Библиотека", "");
-  action("＋   Новая книга", () => details(true), true);
-  action("Импортировать Versum, Lumina или TXT", load);
-  if (store("list", true).length) action("Архив", archive);
-  for (const b of store("list"))
-    action(
-      (b.id === book.id ? "✓  " : "") +
-        (b.title || "Без названия") +
-        "   ·   " +
-        date(b.time),
-      () => {
+function library(archived = false) {
+  if (dirty && !save()) return;
+  const books = store("list", archived);
+  dialog(
+    archived ? "Архив" : "Библиотека",
+    '<div class="libraryActions"></div><label class="filter"><input type="search" aria-label="Найти книгу" placeholder="Название или автор" autofocus></label><div class="shelf"></div>',
+    "library",
+  );
+  const actions = $(".libraryActions");
+  if (archived) {
+    action("В библиотеку", () => library(), false, ArrowLeft, null, actions);
+    actions.append("Выберите книгу для восстановления");
+  } else {
+    action("Новая книга", () => details(true), true, FilePlus2, null, actions);
+    action("Импорт", load, false, FolderOpen, null, actions).title =
+      "Versum, Lumina JSON или TXT";
+    if (store("list", true).length)
+      action("Архив", () => library(true), false, Archive, null, actions);
+  }
+  const input = $(".filter input"),
+    list = $(".shelf");
+  $(".filter").prepend(icon(Search));
+  function render() {
+    list.replaceChildren();
+    const query = input.value.toLocaleLowerCase().trim();
+    for (const b of books) {
+      if (!(b.title + " " + b.author).toLocaleLowerCase().includes(query))
+        continue;
+      const row = document.createElement("button");
+      row.className = "option volume";
+      row.innerHTML =
+        '<i class="binding"></i><span>' +
+        esc(b.title || "Без названия") +
+        "<small>" +
+        esc(b.author ? b.author + " · " : "") +
+        amount(b.chapters, "глава", "главы", "глав") +
+        "</small></span><time>" +
+        date(b.time) +
+        "</time>";
+      row.querySelector("i").append(icon(BookOpen));
+      row.append(
+        icon(archived ? RefreshCw : b.id === book.id ? Check : ChevronRight),
+      );
+      if (b.id === book.id) row.setAttribute("aria-current", "true");
+      row.onclick = () => {
         modal.close();
-        open(store("get", b.id));
-      },
-    );
+        if (b.id !== book.id) open({ ...store("get", b.id), archived: false });
+        if (archived) notice("Книга восстановлена");
+        editor.focus({ preventScroll: true });
+      };
+      list.append(row);
+    }
+    if (!list.children.length) list.textContent = "Книг не найдено";
+  }
+  input.oninput = render;
+  input.onkeydown = (e) => {
+    if (e.key === "Enter") list.querySelector("button")?.click();
+  };
+  render();
 }
 function history() {
   dialog(
     "История версий",
-    "<p>Последние 50 снимков книги. Восстановление создаёт отдельную копию.</p>",
+    "<p>Сохраняются последние 50 снимков книги. Любой из них можно открыть как отдельную копию.</p>",
   );
   action(
     "Сохранить снимок",
@@ -279,25 +454,53 @@ function history() {
       if (save(true)) history();
     },
     true,
+    Camera,
   );
   for (const v of store("history", book.id))
-    action(date(v.time), () => {
-      const old = store("version", book.id, v.id);
-      dialog(
-        date(v.time),
-        "<p>" + esc(old.title) + " · Глав: " + old.chapters.length + "</p>",
-      );
-      action(
-        "Открыть как копию",
-        () => {
-          const b = imported(old);
-          b.title += " (копия)";
-          modal.close();
-          open(b);
-        },
-        true,
-      );
-    });
+    action(
+      new Date(v.time).toLocaleString("ru-RU"),
+      () => {
+        const old = store("version", book.id, v.id);
+        dialog(
+          "Просмотр версии",
+          "<p>" +
+            esc(old.title) +
+            " · " +
+            date(v.time) +
+            '</p><select aria-label="Глава для просмотра"></select><div class="preview"></div>',
+        );
+        const select = $("dialog select");
+        old.chapters.forEach((c, n) =>
+          select.add(new Option(n + 1 + ". " + c.title, String(n))),
+        );
+        select.onchange = () => {
+          const preview = $(".preview");
+          preview.textContent =
+            plain(old.chapters[select.selectedIndex].content) || "Пустая глава";
+          preview.scrollTop = 0;
+        };
+        select.selectedIndex = Math.max(
+          0,
+          old.chapters.findIndex((c) => c.id === active().id),
+        );
+        select.onchange();
+        action(
+          "Открыть как копию",
+          () => {
+            const b = imported(old);
+            b.title += " (копия)";
+            modal.close();
+            open(b, select.selectedIndex);
+            notice("Создана отдельная копия");
+          },
+          true,
+          BookOpen,
+        );
+        action("К истории версий", history, false, ArrowLeft);
+      },
+      false,
+      Clock3,
+    );
 }
 async function output(ext) {
   const p = $("#print");
@@ -333,7 +536,10 @@ async function output(ext) {
         null,
         2,
       );
-    if (await D.export(book.title || "Versum", ext, data)) modal.close();
+    if (await D.export(book.title || "Versum", ext, data)) {
+      modal.close();
+      notice("Файл сохранён · " + ext.toUpperCase());
+    }
   } catch {
     dialog("Ошибка экспорта", "Проверьте расширение файла и доступ к папке.");
   } finally {
@@ -343,37 +549,13 @@ async function output(ext) {
 function find() {
   dialog(
     "Поиск по книге",
-    '<input autofocus type="search" placeholder="Слово или фраза"><div id="results"></div>',
+    '<input type="search" aria-label="Поиск по книге" autofocus placeholder="Слово или фраза"><output aria-live="polite"></output><div id="results"></div>',
   );
-  const input = $("dialog input"),
-    results = $("#results");
-  const texts = book.chapters.map((c) => c.title + " " + plain(c.content));
-  input.oninput = () => {
-    results.replaceChildren();
-    const q = input.value.trim().toLowerCase();
-    if (!q) return;
-    texts.forEach((s, n) => {
-      const i = s.toLowerCase().indexOf(q);
-      if (i < 0) return;
-      const b = document.createElement("button");
-      b.className = "option";
-      b.textContent =
-        n + 1 + " · " + s.slice(Math.max(0, i - 24), i + q.length + 48);
-      b.onclick = () => {
-        modal.close();
-        open(book, n);
-        editor.focus();
-        const sel = getSelection();
-        sel.collapse(editor, 0);
-        window.find(q, false, false, false, false, false, false);
-      };
-      results.append(b);
-    });
-    if (!results.children.length) results.textContent = "Совпадений нет";
-  };
+  attachSearch(modal, book.chapters, (n) => open(book, n));
 }
 btn("find", Search, find);
-btn("library", Library, library);
+btn("library", Library, () => library());
+$("#crumb").onclick = () => library();
 $("#book").onclick = () => details(false);
 btn("add", Plus, () => {
   book.chapters.push(chapter("Глава " + (book.chapters.length + 1)));
@@ -382,30 +564,49 @@ btn("add", Plus, () => {
 });
 btn("export", Download, () => {
   dialog("Экспорт книги", "");
-  for (const [e, label] of Object.entries({
-    versum: "Versum · книга с заметками",
-    json: "Lumina Writer · JSON",
-    txt: "Простой текст · TXT",
-    pdf: "Документ · PDF",
-  }))
-    action(label, () => output(e));
+  for (const [ext, label, hint, glyph] of [
+    [
+      "versum",
+      "Versum",
+      "Книга с заметками для переноса на другое устройство",
+      BookOpen,
+    ],
+    [
+      "json",
+      "Lumina Writer · JSON",
+      "Главы и данные книги для Lumina",
+      FileJson,
+    ],
+    [
+      "pdf",
+      "Документ · PDF",
+      "Вёрстка на листах A4 для чтения и печати",
+      FileType2,
+    ],
+    ["txt", "Простой текст · TXT", "Только текст без форматирования", FileText],
+  ])
+    action(label, () => output(ext), false, glyph, hint);
 });
 btn("history", History, history);
-btn("notes", NotebookPen, () => {
-  dialog(
-    "Заметки к книге",
-    '<textarea autofocus placeholder="Идеи, герои, детали сюжета…"></textarea>',
-  );
-  $("textarea").value = book.notes;
-  $("textarea").oninput = (e) => {
-    book.notes = e.target.value;
-    change();
-  };
-});
+function toggleNotes() {
+  notepad.hidden = !notepad.hidden;
+  $("#notes").setAttribute("aria-expanded", String(!notepad.hidden));
+  if (notepad.hidden) editor.focus({ preventScroll: true });
+  else notes.focus();
+}
+$("#notes").setAttribute("aria-controls", "notepad");
+$("#notes").setAttribute("aria-expanded", "false");
+btn("notes", NotebookPen, toggleNotes);
+btn("closeNotes", X, toggleNotes);
+notes.oninput = () => {
+  book.notes = notes.value;
+  change();
+};
 btn("hide", PanelLeftClose, () => root.classList.add("collapsed"));
 btn("show", PanelLeftOpen, () => root.classList.remove("collapsed"));
 function focus() {
   const f = root.classList.toggle("focused");
+  editor.focus({ preventScroll: true });
   $("#focus").replaceChildren(
     icon(f ? Minimize : Maximize),
     f ? "Выйти из фокуса" : "Фокус",
@@ -432,7 +633,9 @@ btn("plus", Plus, () => size(1));
 size(0);
 title.oninput = () => {
   active().title = title.value;
-  nav();
+  const current = $(".current button");
+  current.querySelector("span").textContent = title.value || "Без названия";
+  current.title = title.value;
   change();
 };
 title.onkeydown = (e) => {
@@ -506,26 +709,64 @@ for (const item of commands) {
 }
 document.execCommand("defaultParagraphSeparator", false, "p");
 document.onkeydown = (e) => {
-  if (e.key === "Escape" && !modal.open && root.classList.contains("focused"))
-    focus();
+  if (e.isComposing) return;
+  if (e.key === "Escape" && modal.open) {
+    e.preventDefault();
+    modal.close();
+    return;
+  }
+  if (e.key === "Escape" && !modal.open) {
+    if (root.classList.contains("focused")) focus();
+    else if (!notepad.hidden) toggleNotes();
+    return;
+  }
+  if (
+    !modal.open &&
+    e.altKey &&
+    !e.shiftKey &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    ["PageUp", "PageDown"].includes(e.code)
+  ) {
+    e.preventDefault();
+    const n = book.index + (e.code === "PageDown" ? 1 : -1);
+    if (book.chapters[n]) {
+      open(book, n);
+      editor.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (!(e.ctrlKey || e.metaKey)) return;
   if (e.code === "KeyS") {
     e.preventDefault();
-    save(true);
+    if (save(true)) notice("Снимок книги сохранён");
   }
   if (modal.open) return;
   if (e.code === "KeyF") {
     e.preventDefault();
     find();
   }
+  if (e.code === "KeyN" && e.shiftKey) {
+    e.preventDefault();
+    $("#add").click();
+    return;
+  }
   if (e.code === "KeyN") {
     e.preventDefault();
     details(true);
   }
-  if (e.code === "Enter" && e.shiftKey) {
+  if (e.code === "Enter" && e.shiftKey && e.target === editor) {
     e.preventDefault();
     speech();
   }
 };
+$("#add").title = "Новая глава (" + shortcut + " + Shift + N)";
+$("#find").title = "Поиск по книге (" + shortcut + " + F)";
+$("#focus").title = "Скрыть панели, выход по Esc";
+$("#library").title = "Библиотека · новая книга (" + shortcut + " + N)";
+$("#count").title = "Статистика текущей главы";
+$("nav").title = "Сменить главу · Alt + Page Up / Page Down";
+$("#tools button:last-child").title =
+  "Прямая речь (" + shortcut + " + Shift + Enter)";
 const first = store("list")[0];
 open(first ? store("get", first.id) : example());

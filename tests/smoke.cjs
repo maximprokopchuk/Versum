@@ -79,8 +79,27 @@ async function start() {
   assert.equal(await p.evaluate(() => disk.store("list", true).length), 1);
   await p.click("#library");
   await p.getByText("Архив", { exact: true }).click();
-  await p.locator("dialog .option").first().click();
+  await p.locator(".shelf .volume").first().click();
   assert.equal(await p.evaluate(() => disk.store("list", true).length), 0);
+  await p.keyboard.press("Alt+PageDown");
+  await p.fill("#text", "Утро и ещё утро");
+  await p.click("#find");
+  await p.fill("dialog input", "утро");
+  assert.equal(await p.locator("#results mark").count(), 2);
+  await p.locator("#results button").last().click();
+  assert.equal(await p.evaluate(() => getSelection().toString()), "утро");
+  await p.click("#notes");
+  assert.equal(await p.isVisible("#text"), true);
+  await p.click("#focus");
+  assert.equal(await p.isVisible("#notepad"), false);
+  await p.keyboard.press("Escape");
+  assert.equal(await p.isVisible("#notepad"), true);
+  await p.keyboard.press("Escape");
+  await p.click("#library");
+  await p.fill(".filter input", "Северный");
+  assert.equal(await p.locator(".volume").count(), 1);
+  await p.keyboard.press("Enter");
+  assert.equal(await p.inputValue("#title"), "Дом у маяка");
   console.log("Pass");
 })()
   .catch((e) => {

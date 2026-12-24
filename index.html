@@ -11,7 +11,7 @@
   <body>
     <aside>
       <div class="brand">
-        <img src="./build/icon.svg" />Versum<button
+        <img src="./build/icon.svg" alt="" />Versum<button
           id="hide"
           title="Скрыть панель"
         ></button>
@@ -23,7 +23,7 @@
           Рукопись<button id="add" title="Новая глава"></button>
         </div>
       </section>
-      <nav></nav>
+      <nav aria-label="Главы"></nav>
       <section id="aux">
         <button id="notes">Заметки</button
         ><button id="history">История версий</button>
@@ -33,13 +33,14 @@
     <main>
       <header>
         <button id="show" title="Показать панель"></button
-        ><span id="status"></span>
+        ><button id="crumb" title="Открыть библиотеку"></button
+        ><button id="status" aria-live="polite"></button>
         <div class="space"></div>
         <button id="find" title="Поиск по книге"></button
         ><button id="theme" title="Сменить тему"></button
         ><button id="focus">Фокус</button><button id="export">Экспорт</button>
       </header>
-      <div id="tools"></div>
+      <div id="tools" role="group" aria-label="Форматирование текста"></div>
       <div id="scroll">
         <article>
           <div class="number"><span></span></div>
@@ -52,6 +53,9 @@
           <div
             id="text"
             contenteditable="true"
+            role="textbox"
+            aria-label="Текст главы"
+            aria-multiline="true"
             spellcheck="false"
             data-placeholder="Начните писать…"
           ></div>
@@ -65,7 +69,19 @@
         ><button id="plus" title="Увеличить шрифт"></button>
       </footer>
     </main>
-    <dialog></dialog>
+    <section id="notepad" hidden>
+      <div class="note-head">
+        <h2>Заметки</h2>
+        <button id="closeNotes" title="Закрыть заметки (Esc)"></button>
+      </div>
+      <div id="noteBook"></div>
+      <textarea
+        aria-label="Заметки к книге"
+        placeholder="Идеи, герои, детали сюжета…"
+      ></textarea>
+    </section>
+    <dialog aria-labelledby="modalHeading"></dialog>
+    <div id="toast" role="status" hidden></div>
     <div id="print"></div>
     <script type="module" src="./src/app.js"></script>
   </body>

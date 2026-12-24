@@ -10,7 +10,7 @@ class Library {
   list(archived = false) {
     return this.db
       .prepare(
-        "select id,title,time from books where coalesce(json_extract(body,'$.archived'),0)=? order by time desc,rowid desc",
+        "select id,title,time,json_extract(body,'$.author') as author,json_array_length(body,'$.chapters') as chapters from books where coalesce(json_extract(body,'$.archived'),0)=? order by time desc,rowid desc",
       )
       .all(Number(archived));
   }

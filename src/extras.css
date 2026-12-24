@@ -1,0 +1,229 @@
+#notepad:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: clamp(265px, 23vw, 370px);
+  padding: 24px;
+  background: var(--soft, var(--paper));
+  border-left: 1px solid var(--line);
+}
+body.focused #notepad:not([hidden]) {
+  display: none;
+}
+.note-head,
+.libraryActions,
+.filter,
+dialog button.with-icon,
+dialog button.volume,
+#toast:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.note-head h2 {
+  font-size: 23px;
+}
+.note-head button {
+  margin-left: auto;
+}
+#noteBook {
+  color: var(--muted);
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0 18px;
+  overflow-wrap: anywhere;
+  max-height: 20vh;
+  overflow: auto;
+}
+#notepad textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  margin: 0;
+  padding: 16px 0;
+  border: none;
+  font: 16px/1.7 var(--serif);
+  width: 100%;
+  outline: none;
+  background: none;
+  color: var(--ink);
+}
+#toast:not([hidden]) {
+  position: fixed;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 11px;
+  background: #133536;
+  color: #fbf9f1;
+  box-shadow: 0 6px 26px #102e3033;
+  padding: 14px 20px;
+  font-size: 13px;
+  pointer-events: none;
+}
+dialog.library {
+  width: min(670px, 90vw);
+}
+dialog .libraryActions {
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+dialog .libraryActions button {
+  width: auto;
+  padding: 11px 15px;
+  justify-content: center;
+}
+dialog button.with-icon span,
+dialog button.volume span {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
+}
+dialog button.with-icon small,
+dialog button.volume small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.55;
+  margin-top: 3px;
+}
+dialog button.with-icon > svg:first-child {
+  margin-left: 2px;
+}
+dialog button.option.with-icon {
+  justify-content: flex-start;
+}
+dialog button.danger {
+  color: #ae4840;
+}
+dialog button.primary.danger {
+  color: white;
+  background: #9c3935;
+}
+dialog .filter {
+  margin: 18px 0 10px;
+  padding-left: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+}
+dialog .filter input {
+  padding: 12px 0;
+  margin: 0;
+  border: none;
+  outline: none;
+  color: var(--ink);
+}
+dialog .filter:focus-within {
+  border-color: var(--pine);
+}
+.shelf,
+#results {
+  max-height: 42vh;
+  overflow: auto;
+}
+.shelf {
+  padding: 6px 0;
+}
+dialog button.volume {
+  padding: 10px 12px;
+  width: 100%;
+  border: 1px solid transparent;
+  gap: 14px;
+}
+dialog button.volume[aria-current] {
+  background: var(--selected);
+}
+dialog button.volume span {
+  font: 700 17px var(--serif);
+}
+dialog button.volume small {
+  font-family: Inter, sans-serif;
+}
+.binding {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 48px;
+  color: #f5e1b4;
+  background: #184549;
+  border-radius: 2px 6px 6px 2px;
+  box-shadow:
+    inset 4px 0 #0002,
+    inset 5px 0 #fff3,
+    0 2px 4px #0001;
+}
+.volume:nth-child(3n + 2) .binding {
+  background: #96593f;
+}
+.volume:nth-child(3n) .binding {
+  background: #365372;
+}
+.volume time {
+  font-size: 12px;
+  color: var(--muted);
+}
+dialog select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.preview {
+  margin: 16px 0;
+  max-height: 32vh;
+  overflow: auto;
+  white-space: pre-line;
+  font: 17px/1.75 var(--serif);
+}
+#results button {
+  white-space: normal;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#results strong {
+  display: block;
+  font: 700 16px var(--serif);
+  margin-bottom: 4px;
+}
+#results mark {
+  background: #e8c7827a;
+  color: inherit;
+}
+#results button:focus-visible {
+  outline-offset: -3px;
+}
+@media print {
+  body #notepad:not([hidden]),
+  body #toast:not([hidden]) {
+    display: none;
+  }
+}
+dialog output:not(:empty) {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+.focused header #status.error {
+  display: flex;
+}
+dialog .option.danger:not(:disabled):hover {
+  color: #b84137;
+  background: #e6877220;
+}
+.dark dialog .option.danger {
+  color: #ffb1a6;
+}
+dialog .filter input {
+  background: none;
+}
