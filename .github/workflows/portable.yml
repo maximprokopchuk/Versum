@@ -1,0 +1,73 @@
+name: Prepare portable Mac archives and existing Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      windows_run:
+        description: Run ID of installers.yml with a successful Windows build
+        required: true
+permissions:
+  contents: read
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package -- --mac dir --x64 --arm64
+      - name: Apply ad hoc signatures and preserve framework symlinks
+        run: |
+          curl -fsSL https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz -o rc.tgz
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  rc.tgz" | sha256sum -c
+          tar -xzf rc.tgz --strip-components=1
+          version=$(node -p "require('./package.json').version")
+          for dir in mac mac-arm64; do
+            platform=Intel
+            if [[ "$dir" == mac-arm64 ]]; then platform=Apple-Silicon; fi
+            ./rcodesign sign "release/$dir/Versum.app"
+            (cd "release/$dir" && zip -qyr "../Versum-$version-macOS-$platform.zip" Versum.app)
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: macOS
+          path: release/*.zip
+          if-no-files-found: error
+  attach:
+    needs: archives
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: macOS
+          path: installers
+      - uses: actions/download-artifact@v7
+        with:
+          name: Windows-x64
+          path: installers
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.windows_run }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ inputs.windows_run }}
+        run: |
+          [[ $RUN =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN" | jq -e '.path==".github/workflows/installers.yml" and .head_branch=="main" and .event=="workflow_dispatch"'
+          version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r .version)
+          test "$(gh release view "v$version" --json isDraft --jq .isDraft)" = true
+          cd installers
+          unzip -tq "Versum-$version-macOS-Apple-Silicon.zip"
+          unzip -tq "Versum-$version-macOS-Intel.zip"
+          file "Versum-$version-Windows-x64.exe" | grep PE32
+          sha256sum Versum-"$version"-* | tee SHA256SUMS.txt
+          gh release upload "v$version" Versum-"$version"-* SHA256SUMS.txt
